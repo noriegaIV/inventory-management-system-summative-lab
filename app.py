@@ -51,24 +51,20 @@ def search_openfoodfacts(query):
             return None
         product = data["product"]
     else:
-        url = "https://world.openfoodfacts.org/cgi/search.pl"
-        params = {
-            "search_terms": query,
-            "search_simple": 1,
-            "action": "process",
-            "json": 1,
-            "page_size": 1,
-        }
-        products = get_json(url, params).get("products", [])
-        if len(products) == 0:
+        url = "https://search.openfoodfacts.org/search"
+        hits = get_json(url, {"q": query, "page_size": 1}).get("hits", [])
+        if len(hits) == 0:
             return None
-        product = products[0]
+        product = hits[0]
+        
+        product["brands"] = ", ".join(b.split(":")[-1] for b in product.get("brands", []))
 
     return {
         "product_name": product.get("product_name", ""),
         "brands": product.get("brands", ""),
         "ingredients_text": product.get("ingredients_text", ""),
     }
+
 
 @app.route("/inventory", methods=["GET"])
 def get_inventory():
@@ -128,6 +124,8 @@ def delete_item(item_id):
         return jsonify({"error": "Item not found"}), 404
     inventory.remove(item)
     return jsonify({"message": "Item deleted"}), 200
+
+
 
 
 
