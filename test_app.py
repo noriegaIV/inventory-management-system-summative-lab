@@ -120,11 +120,11 @@ def test_search_by_barcode():
 
 
 def test_search_by_name():
-    data = {"products": [{"product_name": "Honey", "brands": "Bee Co", "ingredients_text": "honey"}]}
+    data = {"hits": [{"product_name": "Honey", "brands": ["xx:bee-co"], "ingredients_text": "honey"}]}
     with patch("app.requests.get", return_value=fake_response(data)) as mock_get:
         result = inventory_app.search_openfoodfacts("honey")
-    assert mock_get.call_args[1]["params"]["search_terms"] == "honey"
-    assert result["brands"] == "Bee Co"
+    assert mock_get.call_args[1]["params"]["q"] == "honey"
+    assert result["brands"] == "bee-co"
 
 
 def test_search_barcode_not_found():
@@ -133,12 +133,12 @@ def test_search_barcode_not_found():
 
 
 def test_search_name_not_found():
-    with patch("app.requests.get", return_value=fake_response({"products": []})):
+    with patch("app.requests.get", return_value=fake_response({"hits": []})):
         assert inventory_app.search_openfoodfacts("zzzz") is None
 
 
 def test_lookup_route(client):
-    data = {"products": [{"product_name": "Honey", "brands": "Bee Co", "ingredients_text": "honey"}]}
+    data = {"hits": [{"product_name": "Honey", "brands": ["xx:bee-co"], "ingredients_text": "honey"}]}
     with patch("app.requests.get", return_value=fake_response(data)):
         response = client.get("/lookup/honey")
     assert response.status_code == 200
@@ -146,7 +146,7 @@ def test_lookup_route(client):
 
 
 def test_lookup_route_not_found(client):
-    with patch("app.requests.get", return_value=fake_response({"products": []})):
+    with patch("app.requests.get", return_value=fake_response({"hits": []})):
         response = client.get("/lookup/zzzz")
     assert response.status_code == 404
 
@@ -158,7 +158,7 @@ def test_lookup_route_api_down(client):
 
 
 def test_add_from_api(client):
-    data = {"products": [{"product_name": "Honey", "brands": "Bee Co", "ingredients_text": "honey"}]}
+    data = {"hits": [{"product_name": "Honey", "brands": ["xx:bee-co"], "ingredients_text": "honey"}]}
     with patch("app.requests.get", return_value=fake_response(data)):
         response = client.post("/inventory/lookup", json={"query": "honey", "price": 700, "stock": 8})
     assert response.status_code == 201
@@ -173,7 +173,7 @@ def test_add_from_api_missing_fields(client):
 
 
 def test_add_from_api_not_found(client):
-    with patch("app.requests.get", return_value=fake_response({"products": []})):
+    with patch("app.requests.get", return_value=fake_response({"hits": []})):
         response = client.post("/inventory/lookup", json={"query": "zzzz", "price": 1, "stock": 1})
     assert response.status_code == 404
     assert len(inventory_app.inventory) == 5
@@ -186,7 +186,7 @@ def test_add_from_api_down(client):
 
 
 def test_enrich_item(client):
-    data = {"products": [{"product_name": "Honey", "brands": "Bee Co", "ingredients_text": "pure honey"}]}
+    data = {"hits": [{"product_name": "Honey", "brands": ["xx:bee-co"], "ingredients_text": "pure honey"}]}
     with patch("app.requests.get", return_value=fake_response(data)):
         response = client.post("/inventory/1/enrich", json={"query": "honey"})
     assert response.status_code == 200
