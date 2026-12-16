@@ -3,7 +3,7 @@ import requests
 
 app = Flask(__name__)
 
-# temporary storage, it resets every time the server restarts
+
 inventory = [
     {"id": 1, "product_name": "Asali", "brands": "Turukwei", "price": 1000, "stock": 20, "ingredients_text": ""},
     {"id": 2, "product_name": "Seshiante", "brands": "Turukwei", "price": 500, "stock": 30, "ingredients_text": ""},
@@ -30,27 +30,34 @@ def valid_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
 
 
+HEADERS = {"User-Agent": "InventoryLab/1.0 (student project)"}
+
+
+def get_json(url, params=None):
+    response = requests.get(url, params=params, headers=HEADERS, timeout=10)
+    
+    if response.status_code == 404:
+        return {}
+    response.raise_for_status()
+    return response.json()
+
+
 def search_openfoodfacts(query):
-    # all digits means it is a barcode, otherwise search by name
+    
     if query.isdigit():
-        url = f"https://world.openfoodfacts.org/api/v0/product/{query}.json"
-        data = requests.get(url, timeout=10).json()
+        url = f"https://world.openfoodfacts.org/api/v2/product/{query}.json"
+        data = get_json(url)
         if data.get("status") != 1:
             return None
         product = data["product"]
     else:
-        url = "https://world.openfoodfacts.org/cgi/search.pl"
-        params = {
-            "search_terms": query,
-            "search_simple": 1,
-            "action": "process",
-            "json": 1,
-            "page_size": 1,
-        }
-        products = requests.get(url, params=params, timeout=10).json().get("products", [])
-        if len(products) == 0:
+        url = "https://search.openfoodfacts.org/search"
+        hits = get_json(url, {"q": query, "page_size": 1}).get("hits", [])
+        if len(hits) == 0:
             return None
-        product = products[0]
+        product = hits[0]
+        
+        product["brands"] = ", ".join(b.split(":")[-1] for b in product.get("brands", []))
 
     return {
         "product_name": product.get("product_name", ""),
@@ -119,7 +126,7 @@ def delete_item(item_id):
     return jsonify({"message": "Item deleted"}), 200
 
 
-# helper routes for the external api
+
 
 
 @app.route("/lookup/<query>", methods=["GET"])

@@ -107,3 +107,9 @@ The tests mock the OpenFoodFacts calls, so they do not need internet. The API wa
 | 5 | Mursik | 100 | 50 |
 
 All items use the brand Turukwei.
+
+## OpenFoodFacts lookup
+
+The lookup works with a barcode or a product name. A barcode (digits only) uses the OpenFoodFacts product API, and a name uses their search service at search.openfoodfacts.org. Every request sends a User-Agent header, as OpenFoodFacts asks. Try a barcode such as `3274080005003` or a name such as `honey`.
+
+OpenFoodFacts limits how often you can search, so if you get a "Could not reach OpenFoodFacts" message, wait a minute and try again.
