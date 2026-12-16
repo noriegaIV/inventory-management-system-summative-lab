@@ -197,3 +197,41 @@ def test_enrich_item(client):
 def test_enrich_missing_item(client):
     response = client.post("/inventory/99/enrich", json={"query": "honey"})
     assert response.status_code == 404
+
+
+# user agent and error handling for the external api
+
+
+def test_user_agent_is_sent():
+    with patch("app.requests.get", return_value=fake_response({"hits": []})) as mock_get:
+        inventory_app.search_openfoodfacts("honey")
+    assert "User-Agent" in mock_get.call_args[1]["headers"]
+
+
+def test_bad_status_from_api_gives_502(client):
+    bad = fake_response({})
+    bad.status_code = 503
+    bad.raise_for_status.side_effect = requests.exceptions.HTTPError
+    with patch("app.requests.get", return_value=bad):
+        response = client.get("/lookup/honey")
+    assert response.status_code == 502
+
+
+def test_barcode_uses_v2_endpoint():
+    data = {"status": 1, "product": {"product_name": "Honey"}}
+    with patch("app.requests.get", return_value=fake_response(data)) as mock_get:
+        inventory_app.search_openfoodfacts("3274080005003")
+    assert "/api/v2/product/3274080005003" in mock_get.call_args[0][0]
+
+
+def test_name_search_uses_search_service():
+    with patch("app.requests.get", return_value=fake_response({"hits": []})) as mock_get:
+        inventory_app.search_openfoodfacts("honey")
+    assert "search.openfoodfacts.org" in mock_get.call_args[0][0]
+
+
+def test_barcode_not_found_404():
+    missing = fake_response({})
+    missing.status_code = 404
+    with patch("app.requests.get", return_value=missing):
+        assert inventory_app.search_openfoodfacts("000") is None
